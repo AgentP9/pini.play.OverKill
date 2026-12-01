@@ -3,16 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="PiniOverKill - A retro-style vertical scrolling space shooter game">
-    <meta name="theme-color" content="#00ff00">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="PiniOverKill">
     <title>PiniOverKill - Vertical Scrolling Shooter</title>
     <link rel="stylesheet" href="style.css">
     <link rel="manifest" href="manifest.json">
-    <link rel="icon" type="image/svg+xml" href="icon-192.svg">
-    <link rel="apple-touch-icon" href="icon-192.svg">
+    <meta name="theme-color" content="#000000">
+    <link rel="icon" href="icon-192.svg">
 </head>
 <body>
     <div id="game-container">
@@ -41,13 +36,10 @@
                     <div class="menu-column controls-section">
                         <div class="info-box">
                             <h2>CONTROLS</h2>
-                            <p><strong>Desktop:</strong></p>
                             <p>WASD/ARROWS - Move</p>
                             <p>SPACE - Toggle Auto-Fire</p>
                             <p>TAB - Switch Weapon</p>
                             <p>ESC - Pause</p>
-                            <p style="margin-top: 10px;"><strong>Mobile:</strong></p>
-                            <p>Touch controls enabled!</p>
                         </div>
                     </div>
                     
@@ -66,18 +58,15 @@
 
         <div id="game-screen" class="screen" style="display: none;">
             <canvas id="game-canvas"></canvas>
-            
-            <!-- Mobile Top Banner (hidden on desktop) -->
-            <div id="mobile-top-banner">
-                <div id="mobile-score">
-                    <span id="mobile-score-value">0</span> / <span id="mobile-wave-value">1</span>
-                </div>
-                <div id="mobile-health-bar">
-                    <div id="mobile-structure-fill"></div>
-                    <div id="mobile-shield-fill"></div>
-                </div>
+            <div id="mobile-hud"><span id="mobile-score"></span><span id="mobile-health"></span></div>
+            <div id="mobile-controls">
+              <div id="joystick" aria-label="Movement joystick"><div id="joystick-stick"></div></div>
+              <div id="mobile-actions">
+                <button id="mobile-fire" type="button" aria-pressed="false">AUTO FIRE</button>
+                <button id="mobile-weapon" type="button">WEAPON</button>
+                <button id="mobile-pause" type="button">PAUSE</button>
+              </div>
             </div>
-            
             <div id="hud">
                 <div class="hud-item">
                     <span class="hud-label">SCORE / WAVE</span>
@@ -86,22 +75,13 @@
                 <div class="hud-item">
                     <span class="hud-label">HEALTH</span>
                     <div class="health-container">
-                        <!-- Combined health bar for mobile -->
-                        <div class="health-bar-wrapper combined-health-bar">
-                            <span class="health-bar-label">Health <span id="combined-health-value">200/200</span></span>
-                            <div id="combined-health-bar">
-                                <div id="structure-fill-combined"></div>
-                                <div id="shield-fill-combined"></div>
-                            </div>
-                        </div>
-                        <!-- Separate bars for desktop -->
-                        <div class="health-bar-wrapper separate-health-bars">
+                        <div class="health-bar-wrapper">
                             <span class="health-bar-label">Shield <span id="shield-value">100/100</span></span>
                             <div id="shield-bar">
                                 <div id="shield-fill"></div>
                             </div>
                         </div>
-                        <div class="health-bar-wrapper separate-health-bars">
+                        <div class="health-bar-wrapper">
                             <span class="health-bar-label">Structure <span id="structure-value">100/100</span></span>
                             <div id="structure-bar">
                                 <div id="structure-fill"></div>
@@ -117,16 +97,12 @@
                         <div class="weapon-level" id="weapon-railgun">Railgun: <span>L1</span></div>
                         <div class="weapon-level" id="weapon-blaster">Blaster: <span>L1</span></div>
                     </div>
-                    <!-- Current weapon display for mobile -->
-                    <div id="current-weapon-display">
-                        <span id="current-weapon-name">Plasma</span>: <span id="current-weapon-level">L1</span>
-                    </div>
                     <div id="weapon-stats">
                         <div class="weapon-stat">DPS: <span id="weapon-dps">0</span></div>
                         <div class="weapon-stat" id="autofire-status">Auto-Fire: <span>OFF</span></div>
                     </div>
                 </div>
-                <div class="hud-item addons-section">
+                <div class="hud-item">
                     <span class="hud-label">ADDONS</span>
                     <div id="addons-list">
                         <div class="addon-status" id="addon-wings">Wings: <span>NO</span></div>
@@ -134,25 +110,6 @@
                         <div class="addon-status" id="addon-turret">Turret: <span>NO</span></div>
                         <div class="addon-status" id="addon-drones">Drones: <span>0</span></div>
                     </div>
-                </div>
-            </div>
-            
-            <!-- Mobile Touch Controls -->
-            <div id="mobile-controls">
-                <!-- Virtual Joystick -->
-                <div id="joystick-container">
-                    <div id="joystick-base">
-                        <div id="joystick-stick"></div>
-                    </div>
-                </div>
-                
-                <!-- Action Buttons -->
-                <div id="action-buttons">
-                    <button id="weapon-button" class="touch-button">
-                        <span id="weapon-button-name">PLASMA</span><br>
-                        <span id="weapon-button-level">L1</span>
-                    </button>
-                    <button id="pause-button" class="touch-button">PAUSE</button>
                 </div>
             </div>
         </div>
@@ -210,20 +167,8 @@
         </div>
     </div>
 
+    <script src="mobile.js"></script>
     <script src="game.js"></script>
-    <script>
-        // Register Service Worker for PWA functionality
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('/service-worker.js')
-                    .then((registration) => {
-                        console.log('ServiceWorker registration successful:', registration.scope);
-                    })
-                    .catch((error) => {
-                        console.log('ServiceWorker registration failed:', error);
-                    });
-            });
-        }
-    </script>
+    <script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(console.warn));</script>
 </body>
 </html>

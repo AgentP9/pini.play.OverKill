@@ -598,16 +598,16 @@ class Player {
 
     update() {
         // Movement
-        if (gameState.keys['arrowleft'] || gameState.keys['a']) {
+        if (MobileInput.state.left || gameState.keys['arrowleft'] || gameState.keys['a']) {
             this.x = Math.max(0, this.x - CONFIG.player.speed);
         }
-        if (gameState.keys['arrowright'] || gameState.keys['d']) {
+        if (MobileInput.state.right || gameState.keys['arrowright'] || gameState.keys['d']) {
             this.x = Math.min(CONFIG.canvas.width - this.width, this.x + CONFIG.player.speed);
         }
-        if (gameState.keys['arrowup'] || gameState.keys['w']) {
+        if (MobileInput.state.up || gameState.keys['arrowup'] || gameState.keys['w']) {
             this.y = Math.max(0, this.y - CONFIG.player.speed);
         }
-        if (gameState.keys['arrowdown'] || gameState.keys['s']) {
+        if (MobileInput.state.down || gameState.keys['arrowdown'] || gameState.keys['s']) {
             this.y = Math.min(CONFIG.canvas.height - this.height, this.y + CONFIG.player.speed);
         }
     }
@@ -2336,7 +2336,8 @@ function resetGame() {
     gameState.turretInBurst = false;
     gameState.bossActive = false;
     gameState.waveComplete = false;
-    gameState.autoFire = false;
+    MobileInput.reset();
+    gameState.autoFire = MobileInput.enabled();
     gameState.repairBotActive = false;
     gameState.repairBotEndTime = 0;
     gameState.lastDamageTime = 0;
@@ -2392,6 +2393,7 @@ function showWeaponsOverview() {
 }
 
 function togglePause() {
+    MobileInput.reset();
     gameState.isPaused = !gameState.isPaused;
     if (gameState.isPaused) {
         showScreen('pause');
@@ -2406,11 +2408,13 @@ function resumeGame() {
 }
 
 function quitToMenu() {
+    MobileInput.reset();
     gameState.isGameOver = true;
     showScreen('menu');
 }
 
 function gameOver() {
+    MobileInput.reset();
     gameState.isGameOver = true;
     document.getElementById('final-score').textContent = gameState.score;
     document.getElementById('final-wave').textContent = gameState.wave;
@@ -3186,34 +3190,18 @@ function checkCollisions() {
 }
 
 function updateHUD() {
+    MobileInput.update(gameState);
     document.getElementById('score').textContent = gameState.score;
     document.getElementById('wave').textContent = gameState.wave;
     
-    // Update mobile top banner
-    const mobileScoreValue = document.getElementById('mobile-score-value');
-    const mobileWaveValue = document.getElementById('mobile-wave-value');
-    if (mobileScoreValue) {
-        mobileScoreValue.textContent = gameState.score;
-    }
-    if (mobileWaveValue) {
-        mobileWaveValue.textContent = gameState.wave;
-    }
-    
     if (gameState.player) {
-        // Update separate health bars (desktop)
         const shieldPercent = (gameState.player.shield / gameState.player.maxShield) * 100;
-        const shieldFill = document.getElementById('shield-fill');
-        if (shieldFill) {
-            shieldFill.style.width = shieldPercent + '%';
-        }
+        document.getElementById('shield-fill').style.width = shieldPercent + '%';
         
         const structurePercent = (gameState.player.structure / gameState.player.maxStructure) * 100;
-        const structureFill = document.getElementById('structure-fill');
-        if (structureFill) {
-            structureFill.style.width = structurePercent + '%';
-        }
+        document.getElementById('structure-fill').style.width = structurePercent + '%';
         
-        // Update numeric health values (desktop)
+        // Update numeric health values
         const shieldValue = document.getElementById('shield-value');
         if (shieldValue) {
             shieldValue.textContent = `${Math.ceil(gameState.player.shield)}/${gameState.player.maxShield}`;
@@ -3222,39 +3210,6 @@ function updateHUD() {
         const structureValue = document.getElementById('structure-value');
         if (structureValue) {
             structureValue.textContent = `${Math.ceil(gameState.player.structure)}/${gameState.player.maxStructure}`;
-        }
-        
-        // Update combined health bar (mobile) - layered visualization
-        // Shield overlays structure, so when shield depletes, structure shows through
-        const totalHealth = gameState.player.shield + gameState.player.structure;
-        const maxTotalHealth = gameState.player.maxShield + gameState.player.maxStructure;
-        const structurePercentCombined = (gameState.player.structure / maxTotalHealth) * 100;
-        const totalHealthPercent = (totalHealth / maxTotalHealth) * 100;
-        
-        const structureFillCombined = document.getElementById('structure-fill-combined');
-        const shieldFillCombined = document.getElementById('shield-fill-combined');
-        const combinedHealthValue = document.getElementById('combined-health-value');
-        
-        if (structureFillCombined) {
-            // Structure is always visible at its actual percentage
-            structureFillCombined.style.width = structurePercentCombined + '%';
-        }
-        if (shieldFillCombined) {
-            // Shield overlays and shows total health (structure + shield)
-            shieldFillCombined.style.width = totalHealthPercent + '%';
-        }
-        if (combinedHealthValue) {
-            combinedHealthValue.textContent = `${Math.ceil(totalHealth)}/${maxTotalHealth}`;
-        }
-        
-        // Update mobile top banner health bar
-        const mobileStructureFill = document.getElementById('mobile-structure-fill');
-        const mobileShieldFill = document.getElementById('mobile-shield-fill');
-        if (mobileStructureFill) {
-            mobileStructureFill.style.width = structurePercentCombined + '%';
-        }
-        if (mobileShieldFill) {
-            mobileShieldFill.style.width = totalHealthPercent + '%';
         }
     }
     
@@ -3403,26 +3358,6 @@ function updateAddonStatus() {
             }
         }
     });
-    
-    // Update current weapon display (for mobile)
-    const currentWeaponName = document.getElementById('current-weapon-name');
-    const currentWeaponLevel = document.getElementById('current-weapon-level');
-    if (currentWeaponName && currentWeaponLevel) {
-        const weaponConfig = CONFIG.weapons[gameState.currentWeapon];
-        const level = gameState.weaponLevels[gameState.currentWeapon];
-        currentWeaponName.textContent = weaponConfig.name;
-        currentWeaponLevel.textContent = `L${level}`;
-    }
-    
-    // Update weapon button (for mobile)
-    const weaponButtonName = document.getElementById('weapon-button-name');
-    const weaponButtonLevel = document.getElementById('weapon-button-level');
-    if (weaponButtonName && weaponButtonLevel) {
-        const weaponConfig = CONFIG.weapons[gameState.currentWeapon];
-        const level = gameState.weaponLevels[gameState.currentWeapon];
-        weaponButtonName.textContent = weaponConfig.name.toUpperCase();
-        weaponButtonLevel.textContent = `L${level}`;
-    }
 }
 
 function drawBackground() {
@@ -4007,209 +3942,14 @@ function setupShipViewToggle() {
     });
 }
 
-// Key constants for consistency
-const KEY_ARROW_LEFT = 'arrowleft';
-const KEY_ARROW_RIGHT = 'arrowright';
-const KEY_ARROW_UP = 'arrowup';
-const KEY_ARROW_DOWN = 'arrowdown';
-
-// Mobile breakpoint constant
-const MOBILE_BREAKPOINT = 850; // pixels
-
 // Initialize weapons table on page load
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initializeGame);
-} else {
-    initializeGame();
-}
-
-function initializeGame() {
+document.addEventListener('DOMContentLoaded', () => {
     populateWeaponsTable();
     setupShipViewToggle();
     setupTableSorting();
-    initializeMobileControls();
-    setupResponsiveCanvas();
-}
-
-// Setup responsive canvas for mobile
-function setupResponsiveCanvas() {
-    if (window.innerWidth < MOBILE_BREAKPOINT) {
-        resizeCanvasForMobile();
-        window.addEventListener('resize', resizeCanvasForMobile);
-    }
-}
-
-function resizeCanvasForMobile() {
-    if (window.innerWidth >= MOBILE_BREAKPOINT) return;
-    
-    const canvas = document.getElementById('game-canvas');
-    if (!canvas) return;
-    
-    // Get available viewport dimensions (accounting for top banner)
-    const topBannerHeight = 50;
-    const availableWidth = window.innerWidth;
-    const availableHeight = window.innerHeight - topBannerHeight;
-    
-    // Calculate aspect ratio preserving dimensions
-    const gameAspectRatio = CONFIG.canvas.width / CONFIG.canvas.height; // 800/600 = 1.333...
-    const viewportAspectRatio = availableWidth / availableHeight;
-    
-    let canvasWidth, canvasHeight;
-    
-    if (viewportAspectRatio > gameAspectRatio) {
-        // Viewport is wider - fit to height
-        canvasHeight = availableHeight;
-        canvasWidth = canvasHeight * gameAspectRatio;
-    } else {
-        // Viewport is taller - fit to width
-        canvasWidth = availableWidth;
-        canvasHeight = canvasWidth / gameAspectRatio;
-    }
-    
-    // Set canvas display size (CSS)
-    canvas.style.width = canvasWidth + 'px';
-    canvas.style.height = canvasHeight + 'px';
-    
-    // Center canvas if there's extra space
-    canvas.style.left = ((availableWidth - canvasWidth) / 2) + 'px';
-    canvas.style.top = (topBannerHeight + (availableHeight - canvasHeight) / 2) + 'px';
-}
+});
 
 // Start menu animation on page load
 startMenuAnimation();
 
-// Mobile Touch Controls
-const mobileControls = {
-    joystick: {
-        active: false,
-        startX: 0,
-        startY: 0,
-        currentX: 0,
-        currentY: 0,
-        base: null,
-        stick: null,
-        maxDistance: 35 // Maximum distance the stick can move from center
-    },
-    touchState: {
-        moveLeft: false,
-        moveRight: false,
-        moveUp: false,
-        moveDown: false
-    }
-};
-
-function initializeMobileControls() {
-    // Get references to control elements
-    mobileControls.joystick.base = document.getElementById('joystick-base');
-    mobileControls.joystick.stick = document.getElementById('joystick-stick');
-    
-    const weaponButton = document.getElementById('weapon-button');
-    const pauseButton = document.getElementById('pause-button');
-    
-    if (!mobileControls.joystick.base || !mobileControls.joystick.stick) return;
-    
-    // Enable auto-fire by default on mobile devices
-    if (window.innerWidth < MOBILE_BREAKPOINT) {
-        gameState.autoFire = true;
-    }
-    
-    // Joystick Touch Events
-    mobileControls.joystick.base.addEventListener('touchstart', handleJoystickStart, { passive: false });
-    mobileControls.joystick.base.addEventListener('touchmove', handleJoystickMove, { passive: false });
-    mobileControls.joystick.base.addEventListener('touchend', handleJoystickEnd, { passive: false });
-    mobileControls.joystick.base.addEventListener('touchcancel', handleJoystickEnd, { passive: false });
-    
-    // Weapon Switch Button
-    if (weaponButton) {
-        weaponButton.addEventListener('touchstart', (e) => {
-            e.preventDefault();
-            if (!gameState.isPaused && !gameState.isGameOver) {
-                switchWeapon();
-            }
-        }, { passive: false });
-    }
-    
-    // Pause Button
-    if (pauseButton) {
-        pauseButton.addEventListener('touchstart', (e) => {
-            e.preventDefault();
-            if (!gameState.isGameOver) {
-                togglePause();
-            }
-        }, { passive: false });
-    }
-}
-
-function handleJoystickStart(e) {
-    e.preventDefault();
-    
-    const touch = e.touches[0];
-    const rect = mobileControls.joystick.base.getBoundingClientRect();
-    
-    mobileControls.joystick.active = true;
-    mobileControls.joystick.startX = rect.left + rect.width / 2;
-    mobileControls.joystick.startY = rect.top + rect.height / 2;
-    
-    handleJoystickMove(e);
-}
-
-function handleJoystickMove(e) {
-    if (!mobileControls.joystick.active) return;
-    e.preventDefault();
-    
-    const touch = e.touches[0];
-    const deltaX = touch.clientX - mobileControls.joystick.startX;
-    const deltaY = touch.clientY - mobileControls.joystick.startY;
-    
-    // Calculate distance from center
-    const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
-    const maxDistance = mobileControls.joystick.maxDistance;
-    
-    // Limit the stick movement to maxDistance
-    let limitedX = deltaX;
-    let limitedY = deltaY;
-    
-    if (distance > maxDistance) {
-        const ratio = maxDistance / distance;
-        limitedX = deltaX * ratio;
-        limitedY = deltaY * ratio;
-    }
-    
-    // Update stick position
-    mobileControls.joystick.stick.style.transform = `translate(calc(-50% + ${limitedX}px), calc(-50% + ${limitedY}px))`;
-    
-    // Update movement state based on joystick position
-    const threshold = 10; // Minimum movement to register
-    
-    mobileControls.touchState.moveLeft = limitedX < -threshold;
-    mobileControls.touchState.moveRight = limitedX > threshold;
-    mobileControls.touchState.moveUp = limitedY < -threshold;
-    mobileControls.touchState.moveDown = limitedY > threshold;
-    
-    // Sync with keyboard state for compatibility
-    gameState.keys[KEY_ARROW_LEFT] = mobileControls.touchState.moveLeft;
-    gameState.keys[KEY_ARROW_RIGHT] = mobileControls.touchState.moveRight;
-    gameState.keys[KEY_ARROW_UP] = mobileControls.touchState.moveUp;
-    gameState.keys[KEY_ARROW_DOWN] = mobileControls.touchState.moveDown;
-}
-
-function handleJoystickEnd(e) {
-    e.preventDefault();
-    
-    mobileControls.joystick.active = false;
-    
-    // Reset stick position
-    mobileControls.joystick.stick.style.transform = 'translate(-50%, -50%)';
-    
-    // Clear movement state
-    mobileControls.touchState.moveLeft = false;
-    mobileControls.touchState.moveRight = false;
-    mobileControls.touchState.moveUp = false;
-    mobileControls.touchState.moveDown = false;
-    
-    // Clear keyboard state
-    gameState.keys[KEY_ARROW_LEFT] = false;
-    gameState.keys[KEY_ARROW_RIGHT] = false;
-    gameState.keys[KEY_ARROW_UP] = false;
-    gameState.keys[KEY_ARROW_DOWN] = false;
-}
+MobileInput.bind({ fire: () => { if (!gameState.isPaused && !gameState.isGameOver) { gameState.autoFire = !gameState.autoFire; updateHUD(); } }, weapon: () => { if (!gameState.isPaused && !gameState.isGameOver) switchWeapon(); }, pause: () => { if (!gameState.isGameOver) togglePause(); } });

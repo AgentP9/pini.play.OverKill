@@ -1,0 +1,20 @@
+name: Validate game
+on: [push, pull_request]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/*.test.cjs
+      - run: node --check game.js && node --check mobile.js && node --check service-worker.js
+      - run: docker build -t overkill-test .
+      - run: |
+          docker run -d --name overkill-test -p 8080:80 overkill-test
+          for p in index.html game.js mobile.js style.css manifest.json service-worker.js icon-192.svg icon-512.svg; do
+            curl --retry 10 --retry-all-errors --retry-delay 1 --fail -sS "http://localhost:8080/$p" -o /dev/null
+          done
+      - if: failure()
+        run: docker logs overkill-test || true
