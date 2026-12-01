@@ -200,7 +200,7 @@ const CONFIG = {
         }
     },
     boss: {
-        spawnThreshold: 15,
+        spawnThreshold: 20,
         blasterSpreadRange: 150, // Range for boss blaster spread calculation
         // Boss difficulty scaling per wave
         healthScaling: 0.05, // 5% increase per wave
@@ -355,12 +355,73 @@ const CONFIG = {
     }
 };
 
+// High Score System
+const HIGH_SCORE_KEY = 'piniOverKill_highScores';
+const MAX_HIGH_SCORES = 10;
+
+const highScoreManager = {
+    // Load high scores from localStorage
+    load() {
+        try {
+            const data = localStorage.getItem(HIGH_SCORE_KEY);
+            return data ? JSON.parse(data) : [];
+        } catch (e) {
+            console.error('Failed to load high scores:', e);
+            return [];
+        }
+    },
+    
+    // Save high scores to localStorage
+    save(scores) {
+        try {
+            localStorage.setItem(HIGH_SCORE_KEY, JSON.stringify(scores));
+        } catch (e) {
+            console.error('Failed to save high scores:', e);
+        }
+    },
+    
+    // Add a new score
+    add(name, score, wave) {
+        const scores = this.load();
+        const newScore = {
+            name: name || 'Anonymous',
+            score: score,
+            wave: wave,
+            date: new Date().toISOString()
+        };
+        
+        scores.push(newScore);
+        scores.sort((a, b) => b.score - a.score);
+        
+        // Keep only top MAX_HIGH_SCORES
+        const topScores = scores.slice(0, MAX_HIGH_SCORES);
+        this.save(topScores);
+        
+        // Return the rank (1-based) if it made the list, or 0 if not
+        const rank = topScores.findIndex(s => s === newScore);
+        return rank >= 0 ? rank + 1 : 0;
+    },
+    
+    // Check if a score qualifies for the high score list
+    qualifies(score) {
+        const scores = this.load();
+        return scores.length < MAX_HIGH_SCORES || score > scores[scores.length - 1].score;
+    }
+};
+
+// Warning Overlay Configuration
+const WARNING_CONFIG = {
+    structureThreshold: 25 // Warning when structure is below 25%
+};
+
 // Game State
 const gameState = {
     score: 0,
     wave: 1,
     isPaused: false,
     isGameOver: false,
+    isExploding: false,
+    explosionEndTime: 0,
     player: null,
     enemies: [],
     boss: null,
@@ -409,7 +470,9 @@ const gameState = {
     enemyDrones: [], // Array of enemy-deployed drones
     stars: [], // Array of star objects for parallax starfield
     cachedDPS: 0, // Cache current weapon DPS to avoid recalculation
-    lastWeaponConfig: null // Track last weapon configuration for cache invalidation
+    lastWeaponConfig: null, // Track last weapon configuration for cache invalidation
+    playgroundMode: false, // Playground mode for testing enemy types
+    playgroundEnemyIndex: 0 // Track which enemy type to spawn next in playground
 };
 
 // Canvas Setup
@@ -527,17 +590,35 @@ const screens = {
     game: document.getElementById('game-screen'),
     pause: document.getElementById('pause-screen'),
     gameover: document.getElementById('gameover-screen'),
-    weaponsOverview: document.getElementById('weapons-overview-screen')
+    weaponsOverview: document.getElementById('weapons-overview-screen'),
+    highscores: document.getElementById('highscores-screen')
+};
+
+// High Scores Canvas Setup
+const highscoresCanvas = document.getElementById('highscores-canvas');
+const highscoresCtx = highscoresCanvas.getContext('2d');
+highscoresCanvas.width = CONFIG.canvas.width;
+highscoresCanvas.height = CONFIG.canvas.height;
+
+// High scores starfield state
+const highscoresStarfield = {
+    scrollOffset: 0,
+    animationId: null,
+    stars: []
 };
 
 // Button Event Listeners
 document.getElementById('start-button').addEventListener('click', startGame);
+document.getElementById('playground-button').addEventListener('click', startPlayground);
 document.getElementById('weapons-button').addEventListener('click', showWeaponsOverview);
 document.getElementById('weapons-back-button').addEventListener('click', quitToMenu);
+document.getElementById('highscores-button').addEventListener('click', showHighScores);
+document.getElementById('highscores-back-button').addEventListener('click', quitToMenu);
 document.getElementById('resume-button').addEventListener('click', resumeGame);
 document.getElementById('quit-button').addEventListener('click', quitToMenu);
 document.getElementById('restart-button').addEventListener('click', startGame);
 document.getElementById('menu-button').addEventListener('click', quitToMenu);
+document.getElementById('save-score-button').addEventListener('click', saveHighScore);
 
 // GodMode Toggle
 const godmodeCheckbox = document.getElementById('godmode-checkbox');
@@ -558,6 +639,13 @@ if (fullequipCheckbox) {
 // Keyboard Controls
 document.addEventListener('keydown', (e) => {
     gameState.keys[e.key.toLowerCase()] = true;
+    
+    // Handle Enter key in high score name input
+    if (e.key === 'Enter' && document.activeElement.id === 'player-name-input') {
+        e.preventDefault();
+        saveHighScore();
+        return;
+    }
     
     if (e.key === ' ' && !gameState.isPaused && !gameState.isGameOver) {
         e.preventDefault();
@@ -875,7 +963,11 @@ class Player {
         
         if (this.structure <= 0) {
             this.structure = 0;
-            gameOver();
+            // Create explosion effect at player position
+            createExplosion(this.x + this.width / 2, this.y + this.height / 2, this.color);
+            // Set explosion state and delay game over
+            gameState.isExploding = true;
+            gameState.explosionEndTime = Date.now() + 1000; // 1 second delay
         }
         updateHUD();
     }
@@ -1054,7 +1146,17 @@ class Enemy {
         // Draw engine flames (multiple for larger ships)
         const numEngines = this.type === 'battleship' ? 3 : (this.type === 'cruiser' || this.type === 'heavy' ? 2 : 1);
         for (let e = 0; e < numEngines; e++) {
-            const engineX = numEngines === 1 ? centerX : (centerX - this.width * 0.25 + (e * this.width * 0.5));
+            // Position engines at the actual wing corners for proper visual alignment
+            let engineX;
+            if (numEngines === 1) {
+                engineX = centerX;
+            } else if (numEngines === 2) {
+                // Place engines at the left and right base corners
+                engineX = e === 0 ? this.x : this.x + this.width;
+            } else { // numEngines === 3
+                // Place outer engines at corners, center engine in middle
+                engineX = e === 0 ? this.x : (e === 1 ? centerX : this.x + this.width);
+            }
             
             // Outer flame (reddish/orange - enemy theme)
             ctx.fillStyle = `rgba(255, 100, 0, ${0.6 * flameFlicker})`;
@@ -2294,6 +2396,15 @@ class EnemyDrone {
 // Game Functions
 function startGame() {
     resetGame();
+    gameState.playgroundMode = false;
+    showScreen('game');
+    gameLoop();
+}
+
+function startPlayground() {
+    resetGame();
+    gameState.playgroundMode = true;
+    gameState.playgroundEnemyIndex = 0;
     showScreen('game');
     gameLoop();
 }
@@ -2303,6 +2414,8 @@ function resetGame() {
     gameState.wave = 1;
     gameState.isPaused = false;
     gameState.isGameOver = false;
+    gameState.isExploding = false;
+    gameState.explosionEndTime = 0;
     gameState.player = new Player();
     gameState.enemies = [];
     gameState.boss = null;
@@ -2379,17 +2492,118 @@ function showScreen(screenName) {
     if (screenName === 'menu') {
         startMenuAnimation();
         stopWeaponsAnimation();
+        stopHighScoresAnimation();
     } else if (screenName === 'weaponsOverview') {
         stopMenuAnimation();
         startWeaponsAnimation();
+        stopHighScoresAnimation();
+    } else if (screenName === 'highscores') {
+        stopMenuAnimation();
+        stopWeaponsAnimation();
+        startHighScoresAnimation();
+        displayHighScores();
     } else {
         stopMenuAnimation();
         stopWeaponsAnimation();
+        stopHighScoresAnimation();
     }
 }
 
 function showWeaponsOverview() {
     showScreen('weaponsOverview');
+}
+
+function showHighScores() {
+    showScreen('highscores');
+}
+
+function displayHighScores() {
+    const scores = highScoreManager.load();
+    const listElement = document.getElementById('highscores-list');
+    const noScoresElement = document.getElementById('no-highscores');
+    
+    if (scores.length === 0) {
+        listElement.innerHTML = '';
+        noScoresElement.style.display = 'block';
+    } else {
+        noScoresElement.style.display = 'none';
+        listElement.innerHTML = scores.map((score, index) => {
+            const date = new Date(score.date);
+            const dateStr = date.toLocaleDateString();
+            let rankClass = '';
+            if (index === 0) rankClass = 'rank-gold';
+            else if (index === 1) rankClass = 'rank-silver';
+            else if (index === 2) rankClass = 'rank-bronze';
+            
+            return `
+                <tr>
+                    <td class="${rankClass}">${index + 1}</td>
+                    <td>${score.name}</td>
+                    <td>${score.score}</td>
+                    <td>${score.wave}</td>
+                    <td>${dateStr}</td>
+                </tr>
+            `;
+        }).join('');
+    }
+}
+
+function saveHighScore() {
+    const nameInput = document.getElementById('player-name-input');
+    const playerName = nameInput.value.trim() || 'Anonymous';
+    
+    highScoreManager.add(playerName, gameState.score, gameState.wave);
+    
+    // Hide the high score entry form
+    document.getElementById('highscore-entry').style.display = 'none';
+    
+    // Clear the input
+    nameInput.value = '';
+}
+
+// High Scores Animation Functions
+function drawHighScoresStarfield() {
+    // Clear canvas
+    highscoresCtx.fillStyle = '#000000';
+    highscoresCtx.fillRect(0, 0, highscoresCanvas.width, highscoresCanvas.height);
+    
+    // Initialize stars if not yet done
+    if (!highscoresStarfield.stars || highscoresStarfield.stars.length === 0) {
+        highscoresStarfield.stars = initializeStarfield();
+    }
+    
+    // Update and draw stars grouped by layer to minimize fillStyle changes
+    for (let layerIndex = 0; layerIndex < CONFIG.stars.speedLayers.length; layerIndex++) {
+        const layer = CONFIG.stars.speedLayers[layerIndex];
+        highscoresCtx.fillStyle = `rgba(255, 255, 255, ${layer.opacity})`;
+        
+        // Update and draw all stars in this layer
+        for (let i = 0; i < highscoresStarfield.stars.length; i++) {
+            const star = highscoresStarfield.stars[i];
+            if (star.layerIndex !== layerIndex) continue;
+            
+            updateStar(star);
+            highscoresCtx.fillRect(star.x, star.y, star.size, star.size);
+        }
+    }
+}
+
+function highScoresAnimationLoop() {
+    drawHighScoresStarfield();
+    highscoresStarfield.animationId = requestAnimationFrame(highScoresAnimationLoop);
+}
+
+function startHighScoresAnimation() {
+    if (!highscoresStarfield.animationId) {
+        highScoresAnimationLoop();
+    }
+}
+
+function stopHighScoresAnimation() {
+    if (highscoresStarfield.animationId) {
+        cancelAnimationFrame(highscoresStarfield.animationId);
+        highscoresStarfield.animationId = null;
+    }
 }
 
 function togglePause() {
@@ -2418,6 +2632,19 @@ function gameOver() {
     gameState.isGameOver = true;
     document.getElementById('final-score').textContent = gameState.score;
     document.getElementById('final-wave').textContent = gameState.wave;
+    
+    // Check if this is a high score
+    const highScoreEntry = document.getElementById('highscore-entry');
+    if (highScoreManager.qualifies(gameState.score)) {
+        highScoreEntry.style.display = 'flex';
+        // Focus the input field
+        setTimeout(() => {
+            document.getElementById('player-name-input').focus();
+        }, 100);
+    } else {
+        highScoreEntry.style.display = 'none';
+    }
+    
     showScreen('gameover');
 }
 
@@ -2645,7 +2872,16 @@ function spawnEnemy() {
     
     // Progressive enemy type selection based on wave
     const wave = gameState.wave;
-    const type = selectEnemyTypeForWave(wave);
+    let type;
+    
+    if (gameState.playgroundMode) {
+        // Playground mode: cycle through enemy types from small to big
+        const enemyTypes = ['small', 'standard', 'advanced', 'heavy', 'cruiser', 'battleship'];
+        type = enemyTypes[gameState.playgroundEnemyIndex % enemyTypes.length];
+        gameState.playgroundEnemyIndex++;
+    } else {
+        type = selectEnemyTypeForWave(wave);
+    }
     
     gameState.enemies.push(new Enemy(type, wave));
     gameState.enemiesInWave++;
@@ -2726,8 +2962,8 @@ function spawnAsteroid() {
     }
 }
 
-function spawnPowerup(x, y) {
-    if (Math.random() > CONFIG.powerup.spawnChance) return;
+function spawnPowerup(x, y, guaranteed = false) {
+    if (!guaranteed && Math.random() > CONFIG.powerup.spawnChance) return;
 
     const types = ['shieldHeal', 'shieldBoost', 'structureRepair', 'repairBot', 'wings', 'nose', 'kamikaze', 'turret', 'weaponLevel'];
     const type = types[Math.floor(Math.random() * types.length)];
@@ -2796,7 +3032,7 @@ function checkCollisions() {
                 if (boss.takeDamage(bullet.damage)) {
                     gameState.score += boss.points;
                     createExplosion(boss.x + boss.width / 2, boss.y + boss.height / 2, boss.color);
-                    spawnPowerup(boss.x, boss.y);
+                    spawnPowerup(boss.x, boss.y, true);
                     gameState.boss = null;
                     gameState.bossActive = false;
                     gameState.waveComplete = true;
@@ -2889,7 +3125,7 @@ function checkCollisions() {
                 if (boss.takeDamage(bullet.damage)) {
                     gameState.score += boss.points;
                     createExplosion(boss.x + boss.width / 2, boss.y + boss.height / 2, boss.color);
-                    spawnPowerup(boss.x, boss.y);
+                    spawnPowerup(boss.x, boss.y, true);
                     gameState.boss = null;
                     gameState.bossActive = false;
                     gameState.waveComplete = true;
@@ -2979,6 +3215,21 @@ function checkCollisions() {
             gameState.asteroids.splice(i, 1);
             player.takeDamage(CONFIG.asteroid.playerDamage);
             createExplosion(asteroid.x + asteroid.width / 2, asteroid.y + asteroid.height / 2, '#888888');
+        }
+    }
+
+    // Boss vs Player
+    if (gameState.boss) {
+        const boss = gameState.boss;
+        const player = gameState.player;
+        
+        if (boss.x < player.x + player.width &&
+            boss.x + boss.width > player.x &&
+            boss.y < player.y + player.height &&
+            boss.y + boss.height > player.y) {
+            
+            player.takeDamage(30);
+            createExplosion(player.x + player.width / 2, player.y + player.height / 2, '#ff0000');
         }
     }
 
@@ -3118,7 +3369,7 @@ function checkCollisions() {
                 if (boss.takeDamage(drone.damage)) {
                     gameState.score += boss.points;
                     createExplosion(boss.x + boss.width / 2, boss.y + boss.height / 2, boss.color);
-                    spawnPowerup(boss.x, boss.y);
+                    spawnPowerup(boss.x, boss.y, true);
                     gameState.boss = null;
                     gameState.bossActive = false;
                     gameState.waveComplete = true;
@@ -3211,6 +3462,9 @@ function updateHUD() {
         if (structureValue) {
             structureValue.textContent = `${Math.ceil(gameState.player.structure)}/${gameState.player.maxStructure}`;
         }
+        
+        // Update warning overlay
+        updateWarningOverlay(shieldPercent, structurePercent);
     }
     
     // Update addon status display
@@ -3218,6 +3472,23 @@ function updateHUD() {
     
     // Update weapon stats
     updateWeaponStats();
+}
+
+function updateWarningOverlay(shieldPercent, structurePercent) {
+    const warningOverlay = document.getElementById('warning-overlay');
+    const warningText = document.getElementById('warning-text');
+    
+    if (!warningOverlay || !warningText) return;
+    
+    // Show warning only when structure is critical
+    const showStructureWarning = structurePercent < WARNING_CONFIG.structureThreshold;
+    
+    if (showStructureWarning) {
+        warningOverlay.style.display = 'block';
+        warningText.textContent = 'CRITICAL STRUCTURE';
+    } else {
+        warningOverlay.style.display = 'none';
+    }
 }
 
 function updateWeaponStats() {
@@ -3563,7 +3834,10 @@ function render() {
     
     const now = Date.now();
     
-    gameState.player.draw();
+    // Don't draw player during explosion
+    if (!gameState.isExploding) {
+        gameState.player.draw();
+    }
     gameState.enemies.forEach(enemy => enemy.draw());
     if (gameState.boss) {
         gameState.boss.draw();
@@ -3578,7 +3852,7 @@ function render() {
     gameState.enemyDrones.forEach(drone => drone.draw());
     
     // Draw repair bot indicator (small robot circling the ship)
-    if (gameState.repairBotActive) {
+    if (gameState.repairBotActive && !gameState.isExploding) {
         const botAngle = (now / 500) % (Math.PI * 2); // Complete rotation every 0.5 seconds
         const botX = gameState.player.x + gameState.player.width / 2 + Math.cos(botAngle) * 35;
         const botY = gameState.player.y + gameState.player.height / 2 + Math.sin(botAngle) * 35;
@@ -3624,6 +3898,23 @@ function render() {
 
 function gameLoop() {
     if (gameState.isPaused || gameState.isGameOver) return;
+
+    const now = Date.now();
+    
+    // Check if explosion animation is complete
+    if (gameState.isExploding) {
+        if (now >= gameState.explosionEndTime) {
+            gameState.isExploding = false;
+            gameOver();
+            return;
+        }
+        
+        // Continue updating particles during explosion
+        gameState.particles = gameState.particles.filter(particle => particle.update());
+        render();
+        requestAnimationFrame(gameLoop);
+        return;
+    }
 
     update();
     render();

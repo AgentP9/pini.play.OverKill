@@ -18,7 +18,9 @@
                 <p class="subtitle">A Vertical Scrolling Shooter</p>
                 <div class="menu-buttons">
                     <button id="start-button" class="game-button">START GAME</button>
+                    <button id="playground-button" class="game-button">PLAYGROUND MODE</button>
                     <button id="weapons-button" class="game-button">SHOW WEAPONS</button>
+                    <button id="highscores-button" class="game-button">HIGH SCORES</button>
                 </div>
                 
                 <div class="godmode-toggle">
@@ -56,6 +58,31 @@
             </div>
         </div>
 
+        <div id="highscores-screen" class="screen" style="display: none;">
+            <canvas id="highscores-canvas"></canvas>
+            <div class="menu-overlay">
+                <h1>HIGH SCORES</h1>
+                <div class="highscores-container">
+                    <table class="highscores-table">
+                        <thead>
+                            <tr>
+                                <th>RANK</th>
+                                <th>NAME</th>
+                                <th>SCORE</th>
+                                <th>WAVE</th>
+                                <th>DATE</th>
+                            </tr>
+                        </thead>
+                        <tbody id="highscores-list">
+                            <!-- High scores will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                    <p id="no-highscores" class="no-scores-message" style="display: none;">No high scores yet. Be the first!</p>
+                </div>
+                <button id="highscores-back-button" class="game-button">BACK TO MENU</button>
+            </div>
+        </div>
+
         <div id="game-screen" class="screen" style="display: none;">
             <canvas id="game-canvas"></canvas>
             <div id="mobile-hud"><span id="mobile-score"></span><span id="mobile-health"></span></div>
@@ -66,6 +93,26 @@
                 <button id="mobile-weapon" type="button">WEAPON</button>
                 <button id="mobile-pause" type="button">PAUSE</button>
               </div>
+            </div>
+            <div id="hud">
+                <div class="hud-item">
+                    <span class="hud-label">SCORE / WAVE</span>
+                    <span id="score-wave"><span id="score">0</span> / <span id="wave">1</span></span>
+                </div>
+                <div class="hud-item">
+                    <span class="hud-label">HEALTH</span>
+                    <div class="health-container">
+                        <div class="health-bar-wrapper">
+                            <span class="health-bar-label">Shield <span id="shield-value">100/100</span></span>
+                            <div id="shield-bar">
+                                <div id="shield-fill"></div>
+                            </div>
+                        </div>
+            <div id="warning-overlay" class="warning-overlay" style="display: none;">
+                <div class="warning-content">
+                    <span class="warning-icon">⚠</span>
+                    <span id="warning-text" class="warning-text">WARNING</span>
+                </div>
             </div>
             <div id="hud">
                 <div class="hud-item">
@@ -124,6 +171,11 @@
             <h1>GAME OVER</h1>
             <p class="final-score">FINAL SCORE: <span id="final-score">0</span></p>
             <p class="final-wave">WAVES COMPLETED: <span id="final-wave">0</span></p>
+            <div id="highscore-entry" class="highscore-entry" style="display: none;">
+                <p class="highscore-message">NEW HIGH SCORE!</p>
+                <input type="text" id="player-name-input" class="name-input" placeholder="Enter your name" maxlength="20" />
+                <button id="save-score-button" class="game-button">SAVE SCORE</button>
+            </div>
             <button id="restart-button" class="game-button">PLAY AGAIN</button>
             <button id="menu-button" class="game-button">MAIN MENU</button>
         </div>

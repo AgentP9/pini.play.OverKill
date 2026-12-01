@@ -21,10 +21,13 @@ PiniOverKill is a retro-style space shooter featuring:
 - **Weapon switching**: Press TAB to switch between weapon types
 - **Health system**: Your ship has both Shield (regenerates over time) and Structure (requires repair)
 - **Power-ups**: Collect weapon upgrades, health repairs, and special enhancements
+- **High Score System**: Persistent leaderboard that tracks your top 10 best scores
+- **Warning Overlay**: Visual alerts when your ship's health reaches critical levels
 
 ### Enemy Types
 - **Basic enemies**: Standard alien ships that fire at your position
 - **Tough enemies**: More resilient foes with increased health
+- **Boss enemies**: Powerful "Star Destroyer" bosses that appear every 20 enemies defeated. Each boss variant has unique weapons, abilities, and drone deployment capabilities. Boss health and damage scale with each wave
 - **Progressive spawning**: Enemy difficulty increases with each wave
 
 ### Power-ups
@@ -41,6 +44,19 @@ PiniOverKill is a retro-style space shooter featuring:
 
 ### Other Addons
 - **Kamikaze Drones** (Pink Diamond): Deploys autonomous drones that seek and destroy enemies
+
+### High Score System
+- **Persistent Storage**: Your best scores are saved locally using browser localStorage
+- **Top 10 Leaderboard**: Track your highest scoring games with player name, score, wave reached, and date
+- **Name Entry**: Enter your name when you achieve a high score
+- **Rank Highlighting**: Top 3 scores are highlighted with gold (1st), silver (2nd), and bronze (3rd) colors
+- **Access**: View high scores from the main menu by clicking "HIGH SCORES"
+
+### Warning System
+- **Critical Structure**: Red warning overlay appears when structure falls below 25%
+- **Shield Depleted**: Warning appears when shield drops below 30% and structure is damaged
+- **Visual Alerts**: Pulsing animation ensures you notice when your ship is in danger
+- **Real-time Updates**: Warnings automatically show and hide based on current health status
 
 ## Docker Deployment
 
@@ -117,15 +133,18 @@ The application runs in a lightweight Docker container:
 ### Health System
 - **Shield**: Starts at 100 points and regenerates automatically after 2 seconds without taking damage
 - **Structure**: Starts at 100 points and requires pickups to repair
-- Enemy projectiles deal 20 damage (to shield first, then structure)
+- Enemy projectiles deal 20 damage base (to shield first, then structure), with boss projectiles dealing 8-30 damage depending on boss type and wave
 - Colliding with enemy ships deals 30 damage
+- Colliding with boss enemies deals 30 damage
 - Asteroids deal 40 damage
 - Game ends when structure reaches 0
 
 ### Scoring
 - Basic enemies: 10 points
 - Tough enemies: 25 points
-- Every 20 enemies defeated advances to the next wave
+- Boss enemies: 500-800 points (depending on variant)
+- Asteroids: 5 points
+- Every 20 enemies defeated spawns a boss and advances to the next wave
 
 ### Weapon Levels
 Each weapon has 9 levels that can be upgraded through pickups:
@@ -138,6 +157,7 @@ Each weapon has 9 levels that can be upgraded through pickups:
 
 - **Frontend**: Pure HTML5, CSS3, and JavaScript (no frameworks)
 - **Canvas API**: For game rendering
+- **localStorage API**: For persistent high score storage
 - **Web Server**: Nginx (Alpine Linux)
 - **Containerization**: Docker & Docker Compose
 
@@ -204,9 +224,7 @@ Contributions are welcome! Feel free to:
 
 Potential features for future versions:
 - Multiple levels/worlds
-- Boss enemies
 - More power-up types
-- Local high score storage
 - Sound effects and background music
 - Mobile touch controls
 - Multiplayer support
