@@ -766,3 +766,29 @@ body {
         padding: 8px 20px;
     }
 }
+
+#mobile-controls,#mobile-hud {display:none}
+@media (max-width: 850px), (max-height: 600px) {
+  #game-container {width:100vw;height:100vh;height:100dvh;border:0}
+  .menu-overlay {max-height:100%;overflow:auto;justify-content:flex-start!important}
+  .menu-buttons {flex-wrap:wrap;justify-content:center;gap:4px}
+  .game-button {margin:4px;padding:8px 14px}
+}
+@media (max-width: 850px) and (any-pointer: coarse), (max-height: 600px) and (any-pointer: coarse) {
+  .controls-section,#hud {display:none}
+  #game-screen {flex-direction:column;align-items:center;justify-content:center;padding:44px 0 116px}
+  #game-canvas {position:static;width:min(100%,calc((100dvh - 160px)*4/3));height:auto;aspect-ratio:4/3;max-height:100%;object-fit:contain}
+  #mobile-hud {display:flex;position:absolute;top:0;left:0;right:0;justify-content:space-between;gap:8px;padding:10px;font-size:12px;background:#000;z-index:110}
+  #mobile-controls {display:flex;position:absolute;bottom:0;left:0;right:0;height:112px;align-items:center;justify-content:space-between;padding:8px 12px;z-index:120}
+  #joystick {position:relative;width:96px;height:96px;border:2px solid #0f0;border-radius:50%;touch-action:none;user-select:none;background:#031903}
+  #joystick-stick {position:absolute;left:50%;top:50%;width:36px;height:36px;border-radius:50%;background:#0f0;transform:translate(-50%,-50%);pointer-events:none}
+  #mobile-actions {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:60%}
+  #mobile-actions button {min-height:44px;padding:8px;background:#000;color:#0f0;border:1px solid #0f0;touch-action:manipulation;font:inherit}
+}
+@media (orientation:landscape) and (max-height:600px) and (any-pointer:coarse) {
+  #game-screen {padding:40px 115px 0}
+  #game-canvas {width:min(100%,calc((100dvh - 40px)*4/3))}
+  #mobile-controls {height:auto;top:40px;pointer-events:none}
+  #joystick,#mobile-actions {pointer-events:auto}
+  #mobile-actions {max-width:100px;flex-direction:column}
+}

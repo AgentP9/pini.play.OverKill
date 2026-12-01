@@ -686,16 +686,16 @@ class Player {
 
     update() {
         // Movement
-        if (gameState.keys['arrowleft'] || gameState.keys['a']) {
+        if (MobileInput.state.left || gameState.keys['arrowleft'] || gameState.keys['a']) {
             this.x = Math.max(0, this.x - CONFIG.player.speed);
         }
-        if (gameState.keys['arrowright'] || gameState.keys['d']) {
+        if (MobileInput.state.right || gameState.keys['arrowright'] || gameState.keys['d']) {
             this.x = Math.min(CONFIG.canvas.width - this.width, this.x + CONFIG.player.speed);
         }
-        if (gameState.keys['arrowup'] || gameState.keys['w']) {
+        if (MobileInput.state.up || gameState.keys['arrowup'] || gameState.keys['w']) {
             this.y = Math.max(0, this.y - CONFIG.player.speed);
         }
-        if (gameState.keys['arrowdown'] || gameState.keys['s']) {
+        if (MobileInput.state.down || gameState.keys['arrowdown'] || gameState.keys['s']) {
             this.y = Math.min(CONFIG.canvas.height - this.height, this.y + CONFIG.player.speed);
         }
     }
@@ -2449,7 +2449,8 @@ function resetGame() {
     gameState.turretInBurst = false;
     gameState.bossActive = false;
     gameState.waveComplete = false;
-    gameState.autoFire = false;
+    MobileInput.reset();
+    gameState.autoFire = MobileInput.enabled();
     gameState.repairBotActive = false;
     gameState.repairBotEndTime = 0;
     gameState.lastDamageTime = 0;
@@ -2606,6 +2607,7 @@ function stopHighScoresAnimation() {
 }
 
 function togglePause() {
+    MobileInput.reset();
     gameState.isPaused = !gameState.isPaused;
     if (gameState.isPaused) {
         showScreen('pause');
@@ -2620,11 +2622,13 @@ function resumeGame() {
 }
 
 function quitToMenu() {
+    MobileInput.reset();
     gameState.isGameOver = true;
     showScreen('menu');
 }
 
 function gameOver() {
+    MobileInput.reset();
     gameState.isGameOver = true;
     document.getElementById('final-score').textContent = gameState.score;
     document.getElementById('final-wave').textContent = gameState.wave;
@@ -3437,6 +3441,7 @@ function checkCollisions() {
 }
 
 function updateHUD() {
+    MobileInput.update(gameState);
     document.getElementById('score').textContent = gameState.score;
     document.getElementById('wave').textContent = gameState.wave;
     
@@ -4237,3 +4242,5 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Start menu animation on page load
 startMenuAnimation();
+
+MobileInput.bind({ fire: () => { if (!gameState.isPaused && !gameState.isGameOver) { gameState.autoFire = !gameState.autoFire; updateHUD(); } }, weapon: () => { if (!gameState.isPaused && !gameState.isGameOver) switchWeapon(); }, pause: () => { if (!gameState.isGameOver) togglePause(); } });

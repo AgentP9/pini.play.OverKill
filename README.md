@@ -232,3 +232,6 @@ Potential features for future versions:
 ---
 
 **Enjoy the game! Defend the galaxy!** 🚀
+
+## Mobile and PWA
+Touch devices use a virtual joystick, auto-fire toggle, weapon switch and pause. Auto-fire starts enabled on mobile. Install from a supported browser over HTTPS or localhost; offline play is available after successful service-worker installation.

@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PiniOverKill - Vertical Scrolling Shooter</title>
     <link rel="stylesheet" href="style.css">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#000000">
+    <link rel="icon" href="icon-192.svg">
 </head>
 <body>
     <div id="game-container">
@@ -32,7 +35,7 @@
                 </div>
                 
                 <div class="menu-columns">
-                    <div class="menu-column">
+                    <div class="menu-column controls-section">
                         <div class="info-box">
                             <h2>CONTROLS</h2>
                             <p>WASD/ARROWS - Move</p>
@@ -82,6 +85,29 @@
 
         <div id="game-screen" class="screen" style="display: none;">
             <canvas id="game-canvas"></canvas>
+            <div id="mobile-hud"><span id="mobile-score"></span><span id="mobile-health"></span></div>
+            <div id="mobile-controls">
+              <div id="joystick" aria-label="Movement joystick"><div id="joystick-stick"></div></div>
+              <div id="mobile-actions">
+                <button id="mobile-fire" type="button" aria-pressed="false">AUTO FIRE</button>
+                <button id="mobile-weapon" type="button">WEAPON</button>
+                <button id="mobile-pause" type="button">PAUSE</button>
+              </div>
+            </div>
+            <div id="hud">
+                <div class="hud-item">
+                    <span class="hud-label">SCORE / WAVE</span>
+                    <span id="score-wave"><span id="score">0</span> / <span id="wave">1</span></span>
+                </div>
+                <div class="hud-item">
+                    <span class="hud-label">HEALTH</span>
+                    <div class="health-container">
+                        <div class="health-bar-wrapper">
+                            <span class="health-bar-label">Shield <span id="shield-value">100/100</span></span>
+                            <div id="shield-bar">
+                                <div id="shield-fill"></div>
+                            </div>
+                        </div>
             <div id="warning-overlay" class="warning-overlay" style="display: none;">
                 <div class="warning-content">
                     <span class="warning-icon">⚠</span>
@@ -193,6 +219,8 @@
         </div>
     </div>
 
+    <script src="mobile.js"></script>
     <script src="game.js"></script>
+    <script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(console.warn));</script>
 </body>
 </html>
